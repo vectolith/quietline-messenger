@@ -1,41 +1,38 @@
-import type { ChatRoom, TrustState } from '../types/matrix';
+import type { ChatMessage, ChatRoom, TrustState } from '../types/matrix';
+import { MessageComposer } from './MessageComposer';
+import { MessageBubble } from './MessageBubble';
+import { TrustBadge } from './TrustBadge';
+import { ConnectionStatus } from './ConnectionStatus';
+import type { SessionState } from '../types/matrix';
 
-export function SecurityPanel({
-  room,
-  trust,
-}: {
+export function ChatPanelEnhanced({ room, messages, trust, session, onSendMessage }: {
   room: ChatRoom | null;
+  messages: ChatMessage[];
   trust: TrustState | null;
+  session: SessionState;
+  onSendMessage: (text: string) => void;
 }) {
-  return (
-    <aside
-      style={{
-        width: 260,
-        borderLeft: '1px solid #ddd',
-        background: '#fff',
-        padding: 18,
-      }}
-    >
-      <h4 style={{ margin: '0 0 12px' }}>Security</h4>
+  if (!room) {
+    return <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666' }}>Select a room to begin chatting.</div>;
+  }
 
-      {room ? (
-        <>
-          <div style={{ marginBottom: 12, fontSize: 13 }}>
-            <strong>Room:</strong> {room.name}
-          </div>
-          <div style={{ marginBottom: 12, fontSize: 13 }}>
-            <strong>Encrypted:</strong> {room.encrypted ? 'Yes' : 'No'}
-          </div>
-          <div style={{ marginBottom: 12, fontSize: 13 }}>
-            <strong>Device verification:</strong> {trust?.verified ? 'Verified' : 'Unverified'}
-          </div>
-          <div style={{ fontSize: 13 }}>
-            <strong>Members:</strong> {room.members.length}
-          </div>
-        </>
-      ) : (
-        <div style={{ color: '#666', fontSize: 13 }}>No room selected.</div>
-      )}
-    </aside>
+  const userId = session.userId ?? 'unknown';
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff' }}>
+      <div style={{ padding: 16, borderBottom: '1px solid #ddd', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <strong style={{ fontSize: 16 }}>{room.name}</strong>
+          <div style={{ fontSize: 12, color: '#999', marginTop: 4 }}><ConnectionStatus session={session} /></div>
+        </div>
+        {trust && <TrustBadge trust={trust} />}
+      </div>
+
+      <div style={{ flex: 1, padding: 16, overflowY: 'auto', background: '#f8f9fb' }}>
+        {messages.length === 0 ? <div style={{ color: '#666', textAlign: 'center', marginTop: 40 }}>No messages yet. Start the conversation.</div> : messages.map((message) => <MessageBubble key={message.id} message={message} isOwn={message.sender === userId} />)}
+      </div>
+
+      <MessageComposer onSend={onSendMessage} disabled={!room} />
+    </div>
   );
 }

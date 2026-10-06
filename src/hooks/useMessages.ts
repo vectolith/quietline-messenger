@@ -1,64 +1,43 @@
 import { useCallback, useState } from 'react';
-import type { MatrixClient, MatrixEvent } from 'matrix-js-sdk';
-import type { ChatMessage } from '../types/matrix';
-import { eventToChatMessage } from '../store/chatStore';
+import type { MatrixClient, Room } from 'matrix-js-sdk';
+import type { ChatRoom } from '../types/matrix';
+import { roomToChatRoom } from '../store/chatStore';
 
-export function useMessages(activeRoomId: string | null) {
-  const [messagesByRoom, setMessagesByRoom] = useState<Record<string, ChatMessage[]>>({});
+export function useRooms() {
+  const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
 
-  const syncMessages = useCallback((roomId: string, events: MatrixEvent[]) => {
-    const next = events
-      .filter((event) => event.getType() === 'm.room.message')
-      .map((event) => eventToChatMessage(event));
+  const syncRooms = useCallback((matrixRooms: Room[]) => {
+    if (!matrixRooms || matrixRooms.length === 0) {
+      setRooms([]);
+      setActiveRoomId(null);
+      return;
+    }
 
-    setMessagesByRoom((prev) => ({
-      ...prev,
-      [roomId]: next,
-    }));
+    const nextRooms = matrixRooms.map(roomToChatRoom);
+    setRooms(nextRooms);
+
+    if (!activeRoomId && nextRooms.length > 0) {
+      setActiveRoomId(nextRooms[0].id);
+    }
+  }, [activeRoomId]);
+
+  const selectRoom = useCallback((roomId: string) => {
+    if (rooms.some((room) => room.id === roomId)) {
+      setActiveRoomId(roomId);
+    }
+  }, [rooms]);
+
+  const createEncryptedRoom = useCallback(async (client: MatrixClient, otherUserId: string) => {
+    const { room_id } = await client.createRoom({
+      is_direct: true,
+      invite: [otherUserId],
+      initial_state: [{ type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } }],
+    });
+
+    setActiveRoomId(room_id);
+    return room_id;
   }, []);
 
-  const sendMessage = useCallback(
-    async (roomId: string, text: string, client: MatrixClient) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-
-      const optimistic: ChatMessage = {
-        id: `local-${Date.now()}`,
-        sender: client.getUserId() ?? 'me',
-        content: trimmed,
-        timestamp: Date.now(),
-        status: 'sending',
-        encrypted: true,
-      };
-
-      setMessagesByRoom((prev) => ({
-        ...prev,
-        [roomId]: [...(prev[roomId] ?? []), optimistic],
-      }));
-
-      try {
-        await client.sendTextMessage(roomId, trimmed);
-        setMessagesByRoom((prev) => ({
-          ...prev,
-          [roomId]: (prev[roomId] ?? []).map((message) =>
-            message.id === optimistic.id ? { ...message, status: 'sent' } : message
-          ),
-        }));
-      } catch (error) {
-        setMessagesByRoom((prev) => ({
-          ...prev,
-          [roomId]: (prev[roomId] ?? []).map((message) =>
-            message.id === optimistic.id ? { ...message, status: 'failed' } : message
-          ),
-        }));
-      }
-    },
-    []
-  );
-
-  return {
-    messages: activeRoomId ? messagesByRoom[activeRoomId] ?? [] : [],
-    syncMessages,
-    sendMessage,
-  };
+  return { rooms, activeRoomId, syncRooms, selectRoom, createEncryptedRoom };
 }

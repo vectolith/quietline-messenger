@@ -1,13 +1,10 @@
-import type { TrustState } from '../types/matrix';
+import type { ChatRoom, TrustState } from '../types/matrix';
 
-export function TrustBadge({ trust }: { trust: TrustState }) {
-  if (!trust.encrypted) {
-    return <span style={{ color: '#b42318', fontSize: 12 }}>Not encrypted</span>;
-  }
-
-  if (trust.verified) {
-    return <span style={{ color: '#067647', fontSize: 12 }}>Encrypted • Verified</span>;
-  }
-
-  return <span style={{ color: '#b54708', fontSize: 12 }}>Encrypted • Unverified</span>;
+export function getTrustStateForRoom(room: ChatRoom | null): TrustState | null {
+  if (!room) return null;
+  return {
+    encrypted: room.encrypted,
+    verified: room.verificationStatus.state === 'verified',
+    deviceStatus: room.verificationStatus.state === 'verified' ? 'verified' : room.verificationStatus.state === 'pending' ? 'unknown' : 'unverified',
+  };
 }

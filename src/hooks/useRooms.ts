@@ -1,50 +1,35 @@
 import { useCallback, useState } from 'react';
-import type { MatrixClient, Room } from 'matrix-js-sdk';
-import type { ChatRoom } from '../types/matrix';
-import { roomToChatRoom } from '../store/chatStore';
+import type { MatrixClient } from 'matrix-js-sdk';
+import type { SessionState } from '../types/matrix';
+import { login as loginMatrixUser } from '../services/matrixClient';
 
-export function useRooms() {
-  const [rooms, setRooms] = useState<ChatRoom[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+export function useMatrixClient() {
+  const [client, setClient] = useState<MatrixClient | null>(null);
+  const [session, setSession] = useState<SessionState>({
+    isLoggedIn: false,
+    syncing: false,
+    connectionStatus: 'disconnected',
+  });
 
-  const syncRooms = useCallback((matrixRooms: Room[]) => {
-    const nextRooms = matrixRooms.map(roomToChatRoom);
-    setRooms(nextRooms);
-
-    if (!activeRoomId && nextRooms.length > 0) {
-      setActiveRoomId(nextRooms[0].id);
-    }
-  }, [activeRoomId]);
-
-  const selectRoom = useCallback((roomId: string) => {
-    setActiveRoomId(roomId);
+  const login = useCallback(async (username: string, password: string) => {
+    const nextClient = await loginMatrixUser(username, password);
+    setClient(nextClient);
+    setSession({
+      isLoggedIn: true,
+      userId: nextClient.getUserId() ?? undefined,
+      homeserverUrl: import.meta.env.VITE_HOMESERVER_URL ?? 'http://localhost:8008',
+      syncing: true,
+      connectionStatus: 'syncing',
+    });
+    return nextClient;
   }, []);
 
-  const createEncryptedRoom = useCallback(
-    async (client: MatrixClient, otherUserId: string) => {
-      const { room_id } = await client.createRoom({
-        is_direct: true,
-        invite: [otherUserId],
-        initial_state: [
-          {
-            type: 'm.room.encryption',
-            state_key: '',
-            content: { algorithm: 'm.megolm.v1.aes-sha2' },
-          },
-        ],
-      });
+  const logout = useCallback(() => {
+    if (!client) return;
+    client.stopClient();
+    setClient(null);
+    setSession({ isLoggedIn: false, syncing: false, connectionStatus: 'disconnected' });
+  }, [client]);
 
-      setActiveRoomId(room_id);
-      return room_id;
-    },
-    []
-  );
-
-  return {
-    rooms,
-    activeRoomId,
-    syncRooms,
-    selectRoom,
-    createEncryptedRoom,
-  };
+  return { client, session, login, logout };
 }

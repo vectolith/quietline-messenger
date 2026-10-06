@@ -1,35 +1,57 @@
-import type { MatrixEvent, Room } from 'matrix-js-sdk';
-import type { ChatMessage, ChatRoom } from '../types/matrix';
+export type TrustStatus = 'verified' | 'unverified' | 'unknown';
 
-export function eventToChatMessage(event: MatrixEvent): ChatMessage {
-  return {
-    id: event.getId() ?? `${event.getRoomId()}-${event.getTs()}`,
-    sender: event.getSender() ?? 'unknown',
-    content: event.getContent()?.body ?? '',
-    timestamp: event.getTs(),
-    status: 'sent',
-    encrypted: true,
-  };
+export interface TrustState {
+  encrypted: boolean;
+  verified: boolean;
+  deviceStatus: TrustStatus;
 }
 
-export function roomToChatRoom(room: Room): ChatRoom {
-  const members = room.getJoinedMembers().map((member) => member.userId);
+export interface ChatMessage {
+  id: string;
+  sender: string;
+  content: string;
+  timestamp: number;
+  status: 'sending' | 'sent' | 'failed';
+  encrypted: boolean;
+}
 
-  return {
-    id: room.roomId,
-    name: room.name || room.roomId,
-    encrypted: true,
-    members,
-    unreadCount: 0,
-    trustStatus: {
-      encrypted: true,
-      verified: true,
-      deviceStatus: 'verified',
-    },
-    verificationStatus: {
-      state: 'verified',
-      unverifiedDevices: [],
-      prompt: false,
-    },
-  };
+export interface VerificationStatus {
+  state: 'pending' | 'verified' | 'unverified';
+  unverifiedDevices: string[];
+  prompt?: boolean;
+}
+
+export interface ChatRoom {
+  id: string;
+  name: string;
+  encrypted: boolean;
+  members: string[];
+  unreadCount: number;
+  trustStatus: TrustState;
+  verificationStatus: VerificationStatus;
+}
+
+export interface SessionState {
+  isLoggedIn: boolean;
+  userId?: string;
+  displayName?: string;
+  accessToken?: string;
+  homeserverUrl?: string;
+  syncing: boolean;
+  syncError?: string;
+  connectionStatus: 'connected' | 'syncing' | 'disconnected' | 'error';
+}
+
+export interface MatrixClientConfig {
+  homeserverUrl: string;
+  userId: string;
+  accessToken: string;
+  deviceId: string;
+}
+
+export interface DeviceVerificationState {
+  currentDeviceId: string | null;
+  currentDeviceTrusted: boolean;
+  unverifiedDevices: string[];
+  allDevicesTrusted: boolean;
 }
