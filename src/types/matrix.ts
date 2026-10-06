@@ -1,8 +1,10 @@
-import type { MatrixClient, Room, MatrixEvent } from 'matrix-js-sdk';
+export type TrustStatus = 'verified' | 'unverified' | 'unknown';
 
-/**
- * Chat app state types
- */
+export interface TrustState {
+  encrypted: boolean;
+  verified: boolean;
+  deviceStatus: TrustStatus;
+}
 
 export interface ChatMessage {
   id: string;
@@ -13,28 +15,20 @@ export interface ChatMessage {
   encrypted: boolean;
 }
 
+export interface VerificationStatus {
+  state: 'pending' | 'verified' | 'unverified';
+  unverifiedDevices: string[];
+  prompt?: boolean;
+}
+
 export interface ChatRoom {
   id: string;
   name: string;
   encrypted: boolean;
   members: string[];
-  lastMessage?: ChatMessage;
   unreadCount: number;
-  trustStatus: TrustStatus;
+  trustStatus: TrustState;
   verificationStatus: VerificationStatus;
-}
-
-export interface TrustStatus {
-  isEncrypted: boolean;
-  isVerified: boolean;
-  deviceStatus: 'verified' | 'unverified' | 'unknown';
-  lastVerifiedAt?: number;
-}
-
-export interface VerificationStatus {
-  state: 'pending' | 'verified' | 'unverified';
-  unverifiedDevices: string[];
-  prompt?: boolean;
 }
 
 export interface SessionState {
@@ -46,15 +40,6 @@ export interface SessionState {
   syncing: boolean;
   syncError?: string;
   connectionStatus: 'connected' | 'syncing' | 'disconnected' | 'error';
-}
-
-export interface ChatState {
-  session: SessionState;
-  rooms: ChatRoom[];
-  activeRoomId: string | null;
-  messages: Record<string, ChatMessage[]>;
-  loading: boolean;
-  error?: string;
 }
 
 export interface MatrixClientConfig {

@@ -1,115 +1,162 @@
-import { useEffect, useRef, useState } from 'react';
-import type { MatrixClient, Room, MatrixEvent } from 'matrix-js-sdk';
-import { login, createEncryptedDirectRoom, sendEncryptedMessage } from './matrixClient';
+import { useEffect, useState } from 'react';
+import { Sidebar } from './src/components/Sidebar';
+import { ChatPanel } from './src/components/ChatPanel';
+import { SecurityPanel } from './src/components/SecurityPanel';
+import { useMatrixClient } from './src/hooks/useMatrixClient';
+import { useMessages } from './src/hooks/useMessages';
+import { useRooms } from './src/hooks/useRooms';
+import { getRoomList } from './src/services/matrixClient';
+import { getTrustStateForRoom } from './src/services/trustService';
 
 export default function App() {
-  const [client, setClient] = useState<MatrixClient | null>(null);
+  const { client, session, login, logout } = useMatrixClient();
+  const { rooms, activeRoomId, selectRoom, syncRooms, createEncryptedRoom } = useRooms();
+  const { messages, syncMessages, sendMessage } = useMessages(activeRoomId);
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<MatrixEvent[]>([]);
-  const [draft, setDraft] = useState('');
+  const [loginError, setLoginError] = useState('');
   const [inviteTarget, setInviteTarget] = useState('');
-  const clientRef = useRef<MatrixClient | null>(null);
 
-  async function handleLogin() {
-    setError('');
+  useEffect(() => {
+    if (!client) return;
+
+    const refresh = () => {
+      const nextRooms = getRoomList(client);
+      syncRooms(nextRooms);
+
+      if (activeRoomId) {
+        const room = client.getRoom(activeRoomId);
+        if (room) {
+          syncMessages(activeRoomId, room.getLiveTimeline().getEvents());
+        }
+      }
+    };
+
+    const onSync = (state: string) => {
+      if (state === 'PREPARED') {
+        refresh();
+      }
+    };
+
+    const onTimeline = () => {
+      refresh();
+    };
+
+    client.on('sync' as any, onSync);
+    client.on('Room.timeline' as any, onTimeline);
+
+    refresh();
+
+    return () => {
+      client.removeListener('sync' as any, onSync);
+      client.removeListener('Room.timeline' as any, onTimeline);
+    };
+  }, [client, activeRoomId, syncMessages, syncRooms]);
+
+  const activeRoom = rooms.find((room) => room.id === activeRoomId) ?? null;
+  const trust = activeRoom ? getTrustStateForRoom(activeRoom) : null;
+
+  const handleLogin = async () => {
+    setLoginError('');
     try {
-      const c = await login(username, password);
-      clientRef.current = c;
-      setClient(c);
-
-      c.on('sync' as any, (state: string) => {
-        if (state === 'PREPARED') {
-          setRooms(c.getRooms());
-        }
-      });
-
-      c.on('Room.timeline' as any, () => {
-        setRooms([...c.getRooms()]);
-        if (activeRoomId) {
-          const room = c.getRoom(activeRoomId);
-          if (room) setMessages([...room.getLiveTimeline().getEvents()]);
-        }
-      });
-    } catch (e: any) {
-      setError(e?.message ?? 'Login failed — check your homeserver URL and credentials.');
+      await login(username, password);
+    } catch (error: any) {
+      setLoginError(error?.message ?? 'Unable to sign in.');
     }
-  }
+  };
 
-  function openRoom(roomId: string) {
-    setActiveRoomId(roomId);
-    const room = clientRef.current?.getRoom(roomId);
-    setMessages(room ? [...room.getLiveTimeline().getEvents()] : []);
-  }
+  const handleCreateRoom = async () => {
+    if (!client || !inviteTarget.trim()) return;
 
-  async function handleSend() {
-    if (!activeRoomId || !draft.trim()) return;
-    await sendEncryptedMessage(activeRoomId, draft.trim());
-    setDraft('');
-  }
-
-  async function handleStartChat() {
-    if (!inviteTarget.trim()) return;
-    const roomId = await createEncryptedDirectRoom(inviteTarget.trim());
+    const roomId = await createEncryptedRoom(client, inviteTarget.trim());
     setInviteTarget('');
-    openRoom(roomId);
-  }
 
-  if (!client) {
+    if (roomId) {
+      selectRoom(roomId);
+    }
+  };
+
+  if (!session.isLoggedIn) {
     return (
-      <div style={{ maxWidth: 320, margin: '80px auto', fontFamily: 'sans-serif' }}>
-        <h2>Quietline — sign in</h2>
-        <p style={{ fontSize: 13, color: '#666' }}>
-          Signs in against your Matrix homeserver. See homeserver/README.md
-          to stand one up locally first.
+      <div
+        style={{
+          maxWidth: 360,
+          margin: '80px auto',
+          fontFamily: 'sans-serif',
+          padding: 24,
+        }}
+      >
+        <h2 style={{ marginBottom: 8 }}>Quietline</h2>
+        <p style={{ margin: '0 0 20px', color: '#666', fontSize: 13 }}>
+          Secure messaging powered by Matrix end-to-end encryption.
         </p>
-        <input placeholder="username" value={username} onChange={e => setUsername(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
-        <input placeholder="password" type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
-        <button onClick={handleLogin}>Sign in</button>
-        {error && <p style={{ color: 'crimson' }}>{error}</p>}
+
+        <label style={{ display: 'block', marginBottom: 10 }}>
+          <div style={{ fontSize: 12, marginBottom: 6, color: '#555' }}>Username</div>
+          <input
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="username"
+            style={{ width: '100%', padding: 10, boxSizing: 'border-box' }}
+          />
+        </label>
+
+        <label style={{ display: 'block', marginBottom: 10 }}>
+          <div style={{ fontSize: 12, marginBottom: 6, color: '#555' }}>Password</div>
+          <input
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="password"
+            type="password"
+            style={{ width: '100%', padding: 10, boxSizing: 'border-box' }}
+          />
+        </label>
+
+        <button
+          onClick={handleLogin}
+          style={{ width: '100%', padding: 12, fontWeight: 600, cursor: 'pointer' }}
+        >
+          Sign in
+        </button>
+
+        {loginError && (
+          <p style={{ marginTop: 12, color: 'crimson', fontSize: 13 }}>{loginError}</p>
+        )}
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif' }}>
-      <div style={{ width: 260, borderRight: '1px solid #ddd', padding: 12 }}>
-        <div style={{ marginBottom: 12 }}>
-          <input placeholder="@user:quietline.local" value={inviteTarget} onChange={e => setInviteTarget(e.target.value)} style={{ width: '100%' }} />
-          <button onClick={handleStartChat} style={{ marginTop: 4 }}>Start encrypted chat</button>
-        </div>
-        {rooms.map(r => (
-          <div key={r.roomId} onClick={() => openRoom(r.roomId)} style={{ padding: 8, cursor: 'pointer', background: r.roomId === activeRoomId ? '#eee' : 'transparent' }}>
-            {r.name || r.roomId}
-          </div>
-        ))}
-      </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-          {messages
-            .filter(e => e.getType() === 'm.room.message')
-            .map(e => (
-              <div key={e.getId()} style={{ marginBottom: 8 }}>
-                <b>{e.getSender()}:</b> {e.getContent().body}
-              </div>
-            ))}
-        </div>
-        {activeRoomId && (
-          <div style={{ padding: 12, borderTop: '1px solid #ddd', display: 'flex', gap: 8 }}>
-            <input
-              style={{ flex: 1 }}
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSend()}
-              placeholder="Message"
-            />
-            <button onClick={handleSend}>Send</button>
-          </div>
-        )}
-      </div>
+    <div
+      style={{
+        display: 'flex',
+        height: '100vh',
+        fontFamily: 'sans-serif',
+        background: '#f6f7fb',
+      }}
+    >
+      <Sidebar
+        rooms={rooms}
+        activeRoomId={activeRoomId}
+        onSelectRoom={selectRoom}
+        inviteTarget={inviteTarget}
+        onInviteTargetChange={setInviteTarget}
+        onCreateRoom={handleCreateRoom}
+        onLogout={logout}
+      />
+
+      <ChatPanel
+        room={activeRoom}
+        messages={messages}
+        trust={trust}
+        onSendMessage={(text) => {
+          if (!client || !activeRoomId) return;
+          sendMessage(activeRoomId, text, client);
+        }}
+      />
+
+      <SecurityPanel room={activeRoom} trust={trust} />
     </div>
   );
 }
