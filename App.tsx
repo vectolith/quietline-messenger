@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MatrixClient, Room, MatrixEvent } from 'matrix-js-sdk';
 import { login, createEncryptedDirectRoom, sendEncryptedMessage } from './matrixClient';
 
@@ -13,6 +13,7 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [inviteTarget, setInviteTarget] = useState('');
   const clientRef = useRef<MatrixClient | null>(null);
+  const activeRoomIdRef = useRef<string | null>(null);
 
   async function handleLogin() {
     setError('');
@@ -29,8 +30,8 @@ export default function App() {
 
       c.on('Room.timeline' as any, () => {
         setRooms([...c.getRooms()]);
-        if (activeRoomId) {
-          const room = c.getRoom(activeRoomId);
+        if (activeRoomIdRef.current) {
+          const room = c.getRoom(activeRoomIdRef.current);
           if (room) setMessages([...room.getLiveTimeline().getEvents()]);
         }
       });
@@ -40,6 +41,7 @@ export default function App() {
   }
 
   function openRoom(roomId: string) {
+    activeRoomIdRef.current = roomId;
     setActiveRoomId(roomId);
     const room = clientRef.current?.getRoom(roomId);
     setMessages(room ? [...room.getLiveTimeline().getEvents()] : []);
@@ -47,15 +49,25 @@ export default function App() {
 
   async function handleSend() {
     if (!activeRoomId || !draft.trim()) return;
-    await sendEncryptedMessage(activeRoomId, draft.trim());
-    setDraft('');
+    setError('');
+    try {
+      await sendEncryptedMessage(activeRoomId, draft.trim());
+      setDraft('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Message could not be sent.');
+    }
   }
 
   async function handleStartChat() {
     if (!inviteTarget.trim()) return;
-    const roomId = await createEncryptedDirectRoom(inviteTarget.trim());
-    setInviteTarget('');
-    openRoom(roomId);
+    setError('');
+    try {
+      const roomId = await createEncryptedDirectRoom(inviteTarget.trim());
+      setInviteTarget('');
+      openRoom(roomId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Encrypted chat could not be created.');
+    }
   }
 
   if (!client) {
@@ -66,8 +78,8 @@ export default function App() {
           Signs in against your Matrix homeserver. See homeserver/README.md
           to stand one up locally first.
         </p>
-        <input placeholder="username" value={username} onChange={e => setUsername(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
-        <input placeholder="password" type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
+        <input aria-label="Matrix username" autoComplete="username" placeholder="username" value={username} onChange={e => setUsername(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
+        <input aria-label="Matrix password" autoComplete="current-password" placeholder="password" type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
         <button onClick={handleLogin}>Sign in</button>
         {error && <p style={{ color: 'crimson' }}>{error}</p>}
       </div>
@@ -78,17 +90,20 @@ export default function App() {
     <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif' }}>
       <div style={{ width: 260, borderRight: '1px solid #ddd', padding: 12 }}>
         <div style={{ marginBottom: 12 }}>
-          <input placeholder="@user:quietline.local" value={inviteTarget} onChange={e => setInviteTarget(e.target.value)} style={{ width: '100%' }} />
+          <input aria-label="Invite Matrix user ID" placeholder="@user:quietline.local" value={inviteTarget} onChange={e => setInviteTarget(e.target.value)} style={{ width: '100%' }} />
           <button onClick={handleStartChat} style={{ marginTop: 4 }}>Start encrypted chat</button>
         </div>
-        {rooms.map(r => (
-          <div key={r.roomId} onClick={() => openRoom(r.roomId)} style={{ padding: 8, cursor: 'pointer', background: r.roomId === activeRoomId ? '#eee' : 'transparent' }}>
-            {r.name || r.roomId}
-          </div>
-        ))}
+        <nav aria-label="Conversations">
+          {rooms.map(r => (
+            <button type="button" key={r.roomId} onClick={() => openRoom(r.roomId)} aria-current={r.roomId === activeRoomId ? 'page' : undefined} style={{ display: 'block', width: '100%', textAlign: 'left', padding: 8, cursor: 'pointer', background: r.roomId === activeRoomId ? '#eee' : 'transparent' }}>
+              {r.name || r.roomId}
+            </button>
+          ))}
+        </nav>
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+        {error && <p role="alert" style={{ color: 'crimson', padding: 8 }}>{error}</p>}
+        <div aria-live="polite" aria-label="Messages" style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
           {messages
             .filter(e => e.getType() === 'm.room.message')
             .map(e => (
