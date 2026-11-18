@@ -4,6 +4,8 @@ Goal: prove real end-to-end encryption works on infrastructure you control,
 using an existing, already-trusted client (Element) — before writing a
 single line of your own app UI. Do not skip this step.
 
+Quietline is a standalone messaging product initiative. It owns its own client, Matrix homeserver configuration, user/device identity, encryption state, data and release lifecycle. It does not depend on Cipher or another Vectolith product. This repository currently documents Phase 0 validation; it does not yet claim a completed custom client or production-ready E2EE service.
+
 ## 1. Generate the homeserver config (one-time)
 
 ```bash
