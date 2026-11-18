@@ -68,7 +68,7 @@ export async function sendEncryptedMessage(roomId: string, text: string) {
 
 /** Creates a direct-message room with encryption enabled at creation. */
 export async function createEncryptedDirectRoom(otherUserId: string) {
-  if (!/^@[^s:]+:[^s:]+$/.test(otherUserId.trim())) {
+  if (!/^@[^\\s:]+:[^\\s:]+$/.test(otherUserId.trim())) {
     throw new Error('Enter a valid Matrix user ID, for example @alice:example.org.');
   }
   const { room_id } = await getClient().createRoom({
