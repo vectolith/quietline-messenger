@@ -2,7 +2,7 @@ name: Quietline Messenger CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/fail-closed-e2ee-send]
   pull_request:
 
 permissions:
