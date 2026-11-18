@@ -4,7 +4,7 @@ A Matrix-based encrypted messaging client. The browser application uses
 `matrix-js-sdk` with Rust-backed end-to-end encryption. The repository also
 contains a local Synapse/PostgreSQL development stack.
 
-Quietline is independently deployable and owns its own client, Matrix homeserver configuration, user/device identity, encryption state, data and release lifecycle. It has no runtime dependency on Cipher or another Vectolith product. The included Synapse/PostgreSQL stack is local development infrastructure only; no managed public homeserver or production release is claimed.
+Quietline Messenger is a Vectolith product and independently deployable and owns its own client, Matrix homeserver configuration, user/device identity, encryption state, data and release lifecycle. It has no runtime dependency on Cipher or another Vectolith product. The included Synapse/PostgreSQL stack is local development infrastructure only; no managed public homeserver or production release is claimed.
 
 ## Requirements
 
