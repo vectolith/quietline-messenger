@@ -35,8 +35,8 @@ export default function App() {
           if (room) setMessages([...room.getLiveTimeline().getEvents()]);
         }
       });
-    } catch (e: any) {
-      setError(e?.message ?? 'Login failed — check your homeserver URL and credentials.');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Login failed.');
     }
   }
 
@@ -75,13 +75,12 @@ export default function App() {
       <div style={{ maxWidth: 320, margin: '80px auto', fontFamily: 'sans-serif' }}>
         <h2>Quietline — sign in</h2>
         <p style={{ fontSize: 13, color: '#666' }}>
-          Signs in against your Matrix homeserver. See homeserver/README.md
-          to stand one up locally first.
+          Signs in against your Matrix homeserver. See README.md to stand one up locally first.
         </p>
         <input aria-label="Matrix username" autoComplete="username" placeholder="username" value={username} onChange={e => setUsername(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
         <input aria-label="Matrix password" autoComplete="current-password" placeholder="password" type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
         <button onClick={handleLogin}>Sign in</button>
-        {error && <p style={{ color: 'crimson' }}>{error}</p>}
+        {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
       </div>
     );
   }
