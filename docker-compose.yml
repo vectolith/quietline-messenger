@@ -1,8 +1,9 @@
 version: "3.8"
 
-# Local Matrix homeserver for development.
+# Local-only Matrix homeserver for development.
 # Run: docker compose up -d
-# Then generate config once (see README.md) before first start.
+# Generate config once (see README.md) before first start.
+# The API is intentionally bound to loopback and is not exposed to the LAN.
 
 services:
   postgres:
@@ -28,12 +29,12 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SYNAPSE_SERVER_NAME: quietline.local   # change to your real domain before going live
+      SYNAPSE_SERVER_NAME: quietline.local
       SYNAPSE_REPORT_STATS: "no"
     volumes:
       - ./data:/data
     ports:
-      - "8008:8008"   # client-server API (what your web/mobile app talks to)
+      - "127.0.0.1:8008:8008"
 
 volumes:
   postgres_data:
