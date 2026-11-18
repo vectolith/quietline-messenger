@@ -1,7 +1,7 @@
 import * as sdk from 'matrix-js-sdk';
 import type { MatrixClient } from 'matrix-js-sdk';
 
-// Point this at your own homeserver (see homeserver/README.md for local dev).
+// Point this at your own homeserver (see README.md for local development).
 export const HOMESERVER_URL = import.meta.env.VITE_HOMESERVER_URL ?? 'http://localhost:8008';
 
 let client: MatrixClient | null = null;
@@ -44,15 +44,22 @@ export function getClient(): MatrixClient {
 
 export async function sendEncryptedMessage(roomId: string, text: string) {
   const c = getClient();
-  // sendTextMessage automatically encrypts if the room has encryption
-  // enabled (m.room.encryption state event present).
+  const room = c.getRoom(roomId);
+  if (!room) {
+    throw new Error('Cannot send securely: the selected room is not available.');
+  }
+
+  const encryptionEvent = room.currentState.getStateEvents('m.room.encryption', '');
+  if (encryptionEvent?.getContent().algorithm !== 'm.megolm.v1.aes-sha2') {
+    throw new Error('Message not sent: this room is not verified as end-to-end encrypted.');
+  }
+
   await c.sendTextMessage(roomId, text);
 }
 
 /**
- * Creates a new direct-message room with encryption turned on from the
- * start. This is the setting that matters most: encryption must be
- * enabled at room creation, not toggled on after messages already exist.
+ * Creates a new direct-message room with encryption turned on from the start.
+ * Encryption is enabled at room creation, not toggled on after messages exist.
  */
 export async function createEncryptedDirectRoom(otherUserId: string) {
   const c = getClient();
