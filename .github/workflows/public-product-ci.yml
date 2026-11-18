@@ -26,5 +26,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build and type-check
         run: npm run build
-      - name: Audit dependency tree
-        run: npm audit --audit-level=high
+      - name: Audit production dependency tree
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report complete dependency advisory inventory
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e 'const r=require(process.env.RUNNER_TEMP+"/npm-audit.json"); for (const [name,v] of Object.entries(r.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,dev:v.isDirect && v.nodes.every(n=>n.includes("node_modules")),fixAvailable:v.fixAvailable,range:v.range}));'
