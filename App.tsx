@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MatrixClient, Room, MatrixEvent } from 'matrix-js-sdk';
 import { login, createEncryptedDirectRoom, sendEncryptedMessage } from './matrixClient';
 
@@ -34,12 +34,13 @@ export default function App() {
           if (room) setMessages([...room.getLiveTimeline().getEvents()]);
         }
       });
-    } catch (e: any) {
-      setError(e?.message ?? 'Login failed — check your homeserver URL and credentials.');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Login failed.');
     }
   }
 
   function openRoom(roomId: string) {
+    setError('');
     setActiveRoomId(roomId);
     const room = clientRef.current?.getRoom(roomId);
     setMessages(room ? [...room.getLiveTimeline().getEvents()] : []);
@@ -47,15 +48,25 @@ export default function App() {
 
   async function handleSend() {
     if (!activeRoomId || !draft.trim()) return;
-    await sendEncryptedMessage(activeRoomId, draft.trim());
-    setDraft('');
+    setError('');
+    try {
+      await sendEncryptedMessage(activeRoomId, draft.trim());
+      setDraft('');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Message was not sent.');
+    }
   }
 
   async function handleStartChat() {
     if (!inviteTarget.trim()) return;
-    const roomId = await createEncryptedDirectRoom(inviteTarget.trim());
-    setInviteTarget('');
-    openRoom(roomId);
+    setError('');
+    try {
+      const roomId = await createEncryptedDirectRoom(inviteTarget.trim());
+      setInviteTarget('');
+      openRoom(roomId);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not create an encrypted chat.');
+    }
   }
 
   if (!client) {
@@ -63,13 +74,12 @@ export default function App() {
       <div style={{ maxWidth: 320, margin: '80px auto', fontFamily: 'sans-serif' }}>
         <h2>Quietline — sign in</h2>
         <p style={{ fontSize: 13, color: '#666' }}>
-          Signs in against your Matrix homeserver. See homeserver/README.md
-          to stand one up locally first.
+          Signs in against your Matrix homeserver. See README.md to stand one up locally first.
         </p>
         <input placeholder="username" value={username} onChange={e => setUsername(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
         <input placeholder="password" type="password" value={password} onChange={e => setPassword(e.target.value)} style={{ display: 'block', width: '100%', marginBottom: 8 }} />
         <button onClick={handleLogin}>Sign in</button>
-        {error && <p style={{ color: 'crimson' }}>{error}</p>}
+        {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
       </div>
     );
   }
@@ -97,6 +107,7 @@ export default function App() {
               </div>
             ))}
         </div>
+        {error && <p role="alert" style={{ color: 'crimson', padding: '0 12px' }}>{error}</p>}
         {activeRoomId && (
           <div style={{ padding: 12, borderTop: '1px solid #ddd', display: 'flex', gap: 8 }}>
             <input
