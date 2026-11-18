@@ -1,5 +1,6 @@
 import * as sdk from 'matrix-js-sdk';
 import type { MatrixClient } from 'matrix-js-sdk';
+import { sendOnlyToSupportedEncryptedRoom } from './encryptionPolicy';
 
 // Point this at your own homeserver (see README.md for local development).
 export const HOMESERVER_URL = import.meta.env.VITE_HOMESERVER_URL ?? 'http://localhost:8008';
@@ -45,16 +46,9 @@ export function getClient(): MatrixClient {
 export async function sendEncryptedMessage(roomId: string, text: string) {
   const c = getClient();
   const room = c.getRoom(roomId);
-  if (!room) {
-    throw new Error('Cannot send securely: the selected room is not available.');
-  }
-
-  const encryptionEvent = room.currentState.getStateEvents('m.room.encryption', '');
-  if (encryptionEvent?.getContent().algorithm !== 'm.megolm.v1.aes-sha2') {
-    throw new Error('Message not sent: this room is not verified as end-to-end encrypted.');
-  }
-
-  await c.sendTextMessage(roomId, text);
+  await sendOnlyToSupportedEncryptedRoom(room, () =>
+    c.sendTextMessage(roomId, text)
+  );
 }
 
 /**
