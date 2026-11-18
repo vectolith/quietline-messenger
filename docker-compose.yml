@@ -1,22 +1,20 @@
 version: "3.8"
 
-# Local Matrix homeserver for development.
-# Run: docker compose up -d
-# Then generate config once (see README.md) before first start.
-
+# Local development only. Production Synapse must sit behind TLS and a
+# separately reviewed reverse-proxy/network configuration.
 services:
   postgres:
     image: postgres:15
     restart: unless-stopped
     environment:
       POSTGRES_USER: synapse
-      POSTGRES_PASSWORD: synapse_dev_password_change_me
+      POSTGRES_PASSWORD: ${SYNAPSE_POSTGRES_PASSWORD:?Set SYNAPSE_POSTGRES_PASSWORD in .env}
       POSTGRES_DB: synapse
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U synapse"]
+      test: ["CMD-SHELL", "pg_isready -U synapse -d synapse"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -28,12 +26,12 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SYNAPSE_SERVER_NAME: quietline.local   # change to your real domain before going live
+      SYNAPSE_SERVER_NAME: quietline.local
       SYNAPSE_REPORT_STATS: "no"
     volumes:
       - ./data:/data
     ports:
-      - "8008:8008"   # client-server API (what your web/mobile app talks to)
+      - "127.0.0.1:8008:8008"
 
 volumes:
   postgres_data:
