@@ -16,3 +16,13 @@ updates:
     commit-message:
       prefix: deps
       include: scope
+    ignore:
+      # Keep React 18 runtime and type packages aligned until a deliberate React 19 migration.
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
