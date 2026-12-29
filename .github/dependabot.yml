@@ -5,17 +5,33 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    rebase-strategy: auto
     commit-message:
       prefix: ci
       include: scope
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    rebase-strategy: auto
     commit-message:
       prefix: deps
       include: scope
+    groups:
+      vite:
+        patterns:
+          - vite
+          - "@vitejs/plugin-react"
+      typescript:
+        patterns:
+          - typescript
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     ignore:
       # Keep React 18 runtime and type packages aligned until a deliberate React 19 migration.
       - dependency-name: react
